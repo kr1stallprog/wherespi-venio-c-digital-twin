@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CAD 3D Viewer — Сборка узла VENIO-C (High-Detail CAD)</title>
+<style>
+  :root {
+    --bg-viewport: #1E1E1E;
+    --bg-panel: #333333;
+    --bg-panel-alt: #282828;
+    --bg-hover: #3E3E42;
+    --border-color: #46464A;
+    --text-primary: #FFFFFF;
+    --text-secondary: #CCCCCC;
+    --text-muted: #969696;
+    --accent-blue: #0078D7;
+    --accent-alert: #D83B01;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--bg-viewport);
+    color: var(--text-primary);
+    font-family: 'Roboto', 'Inter', Arial, sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+    user-select: none;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+  }
+
+  #toolbar {
+    height: 38px;
+    background-color: var(--bg-panel);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    flex-shrink: 0;
+  }
+
+  .toolbar-left, .toolbar-center, .toolbar-right {
+    display: flex;
+    align-items: center;
+    height: 100%;
+  }
+
+  .app-title {
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.4px;
+    color: var(--text-primary);
+    padding-right: 16px;
+    border-right: 1px solid var(--border-color);
+  }
+
+  .doc-meta {
+    padding-left: 16px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .tool-btn {
+    height: 28px;
+    padding: 0 10px;
+    margin: 0 2px;
+    background-color: var(--bg-panel-alt);
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .tool-btn:hover {
+    background-color: var(--bg-hover);
+    border-color: #666666;
+  }
+
+  .tool-btn.active {
+    background-color: var(--accent-blue);
+    border-color: var(--accent-blue);
+  }
+
+  .tool-btn svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.6;
+  }
+
+  .status-tag {
+    font-size: 11px;
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-panel-alt);
+    padding: 3px 8px;
+  }
+
+  #workspace {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+  }
+
+  #left-panel {
+    width: 300px;
+    background-color: var(--bg-panel);
+    border-right: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+
+  .panel-header {
+    height: 32px;
+    background-color: var(--bg-panel-alt);
+    border-bottom: 1px solid var(--border-color);
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-secondary);
+  }
+
+  #ops-list {
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .op-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border-color);
+    cursor: pointer;
+    background-color: var(--bg-panel);
+  }
+
+  .op-item:hover {
+    background-color: var(--bg-hover);
+  }
+
+  .op-item.active {
+    background-color: var(--accent-blue);
+    color: var(--text-primary);
+  }
+
+  .op-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .op-code {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 5px;
+    background-color: var(--bg-panel-alt);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    flex-shrink: 0;
+  }
+
+  .op-item.active .op-code {
+    background-color: #005A9E;
+    border-color: #4DA3E8;
+    color: #FFFFFF;
+  }
+
+  .op-name {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .op-time {
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 12px;
+    margin-left: 8px;
+    flex-shrink: 0;
+    color: var(--text-secondary);
+  }
+
+  .op-item.active .op-time {
+    color: #FFFFFF;
+    font-weight: 700;
+  }
+
+  .op-item.bottleneck .op-time {
+    color: #FF6B35;
+    font-weight: 700;
+  }
+
+  .op-item.bottleneck.active .op-time {
+    background-color: var(--accent-alert);
+    color: #FFFFFF;
+    padding: 1px 5px;
+  }
+
+  .panel-footer {
+    border-top: 1px solid var(--border-color);
+    background-color: var(--bg-panel-alt);
+    padding: 10px 12px;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .footer-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+  }
+
+  .footer-row:last-child {
+    margin-bottom: 0;
+  }
+
+  #viewport-wrap {
+    flex: 1;
+    position: relative;
+    background-color: var(--bg-viewport);
+    overflow: hidden;
+  }
+
+  #webgl-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  #viewport-hud {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    pointer-events: none;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 11px;
+    color: var(--text-secondary);
+    background-color: rgba(30, 30, 30, 0.85);
+    border: 1px solid var(--border-color);
+    padding: 6px 10px;
+  }
+
+  #viewport-controls-hint {
+    position: absolute;
+    bottom: 10px;
+    left: 12px;
+    pointer-events: none;
+    font-size: 11px;
+    color: var(--text-muted);
+    background-color: rgba(30, 30, 30, 0.85);
+    border: 1px solid var(--border-color);
+    padding: 4px 8px;
+  }
+
+  #gizmo-box {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    width: 96px;
+    height: 96px;
+    background-color: rgba(40, 40, 40, 0.85);
+    border: 1px solid var(--border-color);
+    pointer-events: none;
+  }
+
+  #gizmo-canvas {
+    width: 96px;
+    height: 96px;
+    display: block;
+  }
+
+  #right-panel {
+    width: 310px;
+    background-color: var(--bg-panel);
+    border-left: 1px solid var(--border-color);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+  }
+
+  .inspector-body {
+    padding: 12px;
+    overflow-y: auto;
+    flex: 1;
+  }
+
+  .alert-banner {
+    background-color: var(--accent-alert);
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    padding: 10px 12px;
+    border: 1px solid #FF6A33;
+    margin-bottom: 12px;
+    text-transform: uppercase;
+  }
+
+  .spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 14px;
+  }
+
+  .spec-table td {
+    border: 1px solid var(--border-color);
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+
+  .spec-table td.key {
+    background-color: var(--bg-panel-alt);
+    color: var(--text-secondary);
+    width: 44%;
+  }
+
+  .spec-table td.val {
+    background-color: #2E2E2E;
+    color: var(--text-primary);
+    font-weight: 700;
+    font-family: 'Consolas', 'Courier New', monospace;
+  }
+
+  .spec-table td.val.alert-text {
+    color: #FF6B35;
+  }
+
+  .spec-table td.val.ok-text {
+    color: #4EC9B0;
+  }
+
+  .section-block {
+    border: 1px solid var(--border-color);
+    background-color: var(--bg-panel-alt);
+    padding: 10px;
+    margin-bottom: 12px;
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+    letter-spacing: 0.4px;
+  }
+
+  .section-text {
+    font-size: 12px;
+    color: var(--text-primary);
+    line-height: 1.45;
+  }
+
+  .takt-bar-wrap {
+    margin-top: 8px;
+  }
+
+  .takt-bar-bg {
+    width: 100%;
+    height: 14px;
+    background-color: #1E1E1E;
+    border: 1px solid var(--border-color);
+    position: relative;
+  }
+
+  .takt-bar-fill {
+    height: 100%;
+    background-color: var(--accent-blue);
+  }
+
+  .takt-bar-fill.over {
+    background-color: var(--accent-alert);
+  }
+
+  .takt-scale {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    font-family: 'Consolas', 'Courier New', monospace;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="toolbar">
+    <div class="toolbar-left">
+      <div class="app-title">VENIO-C // DIGITAL TWIN CAD</div>
+      <div class="doc-meta">Изделие: Пульт управления регулятора давления газа · Сборка 01.00.00 (REV C)</div>
+    </div>
+
+    <div class="toolbar-center">
+      <button class="tool-btn active" id="btn-orbit" title="Режим вращения орбиты">
+        <svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5v11"/></svg>
+        Вращение
+      </button>
+      <button class="tool-btn" id="btn-zoom-in" title="Приблизить камеру">
+        <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14M7 5v4M5 7h4"/></svg>
+        Приблизить
+      </button>
+      <button class="tool-btn" id="btn-zoom-out" title="Отдалить камеру">
+        <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14M5 7h4"/></svg>
+        Отдалить
+      </button>
+      <button class="tool-btn" id="btn-wireframe" title="Каркасный / Твердотельный вид">
+        <svg viewBox="0 0 16 16"><rect x="2.5" y="2.5" width="11" height="11"/><path d="M2.5 2.5l11 11M13.5 2.5l-11 11"/></svg>
+        Каркас
+      </button>
+      <button class="tool-btn" id="btn-reset" title="Сброс камеры в исходное положение">
+        <svg viewBox="0 0 16 16"><path d="M2.5 8a5.5 5.5 0 1 1 1.6 3.9"/><path d="M2.5 4.5v3.5h3.5"/></svg>
+        Сброс камеры
+      </button>
+    </div>
+
+    <div class="toolbar-right">
+      <div class="status-tag">ТАКТ: 120 СЕК | СМЕНА: 20 МИН</div>
+    </div>
+  </header>
+
+  <div id="workspace">
+    <aside id="left-panel">
+      <div class="panel-header">
+        <span>Маршрут сборки (10 РМ)</span>
+        <span>ВРЕМЯ</span>
+      </div>
+      <div id="ops-list"></div>
+      <div class="panel-footer">
+        <div class="footer-row"><span>Такт линии:</span><strong>120 сек</strong></div>
+        <div class="footer-row"><span>Узкое место:</span><strong style="color:#FF6B35;">РМ8 (171 сек)</strong></div>
+      </div>
+    </aside>
+
+    <main id="viewport-wrap">
+      <canvas id="webgl-canvas"></canvas>
+      <div id="viewport-hud">
+        ВИД: ИЗОМЕТРИЯ | УЗЕЛ: VENIO-C (ТОЧЁНЫЙ / ЛИТОЙ CAD)<br>
+        АКТИВНАЯ ОПЕРАЦИЯ: <span id="hud-op">Вся сборка (обзор)</span>
+      </div>
+      <div id="viewport-controls-hint">
+        ЛКМ: Вращение · ПКМ: Панорамирование · Колесо: Масштаб
+      </div>
+      <div id="gizmo-box">
+        <canvas id="gizmo-canvas" width="96" height="96"></canvas>
+      </div>
+    </main>
+
+    <aside id="right-panel">
+      <div class="panel-header">
+        <span>Инспектор операции</span>
+        <span id="inspector-code">ОБЗОР</span>
+      </div>
+      <div class="inspector-body" id="inspector-content"></div>
+    </aside>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+  const TAKT_TIME = 120;
+  const OPERATIONS = [
+    {
+      id: 1, code: 'РМ1', name: 'Корпус пилота и нижняя крышка', norm: 120, fact: 83,
+      partsDesc: 'Точёный корпус пилота со ступенчатыми поясками, нижний квадратный фланец со скруглёнными фасками, 8 крепежных винтов М5×14.',
+      cameraPos: [3.9, 2.1, 4.4], cameraTarget: [0, 0.42, 0]
+    },
+    {
+      id: 2, code: 'РМ2', name: 'Корпус и верхняя крышка', norm: 120, fact: 66,
+      partsDesc: 'Нижний фланцевый диск мембранной камеры с радиальными крепёжными отверстиями и уплотнительными буртами.',
+      cameraPos: [3.8, 2.8, 4.2], cameraTarget: [0, 0.95, 0]
+    },
+    {
+      id: 3, code: 'РМ3', name: 'Узел дросселя', norm: 120, fact: 13,
+      partsDesc: 'Латунный корпус дросселя с шестигранной гранью под ключ, коническая игла и контргайка.',
+      cameraPos: [2.9, 2.1, 3.1], cameraTarget: [0.95, 0.78, 0]
+    },
+    {
+      id: 4, code: 'РМ4', name: 'Тарелка и дроссель', norm: 120, fact: 61,
+      partsDesc: 'Профилированная опорная тарелка мембраны с рёбрами жёсткости и центральным посадочным пояском.',
+      cameraPos: [3.4, 2.6, 3.4], cameraTarget: [0, 1.25, 0]
+    },
+    {
+      id: 5, code: 'РМ5', name: 'Мембранный блок', norm: 120, fact: 35,
+      partsDesc: 'Армированная мембрана с гофрированным периметром, центральный мембранный болт и шток клапана.',
+      cameraPos: [3.2, 2.9, 3.2], cameraTarget: [0, 1.38, 0]
+    },
+    {
+      id: 6, code: 'РМ6', name: 'Регулировочная пробка', norm: 120, fact: 39,
+      partsDesc: 'Шестигранная латунная пробка с насечкой, регулировочный винт с резьбой и стопорная гайка.',
+      cameraPos: [2.7, 3.8, 2.7], cameraTarget: [0, 2.48, 0]
+    },
+    {
+      id: 7, code: 'РМ7', name: 'Сборка пульта управления', norm: 120, fact: 102,
+      partsDesc: 'Винтовая цилиндрическая пружина сжатия, верхний фланец мембранной камеры и колпак пружины.',
+      cameraPos: [3.6, 3.3, 3.6], cameraTarget: [0, 1.85, 0]
+    },
+    {
+      id: 8, code: 'РМ8', name: 'Установка 6 крепежных болтов', norm: 120, fact: 171, bottleneck: true,
+      partsDesc: '6 болтов М6×35 с шестигранной головкой, верхние и нижние шайбы, гайки М6 по фланцу камеры.',
+      cameraPos: [2.15, 2.05, 2.15], cameraTarget: [0, 1.38, 0]
+    },
+    {
+      id: 9, code: 'РМ9', name: 'Штуцеры и патрубок', norm: 120, fact: 82,
+      partsDesc: 'Входной патрубок с буртиком и 4 латунных импульсных штуцера с шестигранниками и резьбовыми носиками.',
+      cameraPos: [-3.5, 2.0, 3.3], cameraTarget: [-0.95, 0.72, 0]
+    },
+    {
+      id: 10, code: 'РМ10', name: 'Контроль ОТК', norm: 120, fact: 22,
+      partsDesc: 'Контроль геометрии, затяжки крепежа по контуру и положения регулировочного узла.',
+      cameraPos: [4.5, 3.3, 4.5], cameraTarget: [0, 1.25, 0]
+    }
+  ];
+
+  const canvas = document.getElementById('webgl-canvas');
+  const viewportWrap = document.getElementById('viewport-wrap');
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(viewportWrap.clientWidth, viewportWrap.clientHeight);
+  renderer.setClearColor(0x1E1E1E, 1);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+
+  const scene = new THREE.Scene();
+
+  function createStudioEnvironment(renderer) {
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(0x23272E);
+
+    const panelGeo = new THREE.PlaneGeometry(14, 6);
+    const softWhite = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+    const coolBlue = new THREE.MeshBasicMaterial({ color: 0x9ec5eb, side: THREE.DoubleSide });
+    const warmKey = new THREE.MeshBasicMaterial({ color: 0xfff1d6, side: THREE.DoubleSide });
+
+    const topStrip = new THREE.Mesh(panelGeo, softWhite);
+    topStrip.position.set(0, 8, 0);
+    topStrip.rotation.x = Math.PI / 2;
+    envScene.add(topStrip);
+
+    const rightPanel = new THREE.Mesh(new THREE.PlaneGeometry(10, 8), warmKey);
+    rightPanel.position.set(9, 3, 4);
+    rightPanel.lookAt(0, 1, 0);
+    envScene.add(rightPanel);
+
+    const leftPanel = new THREE.Mesh(new THREE.PlaneGeometry(10, 8), coolBlue);
+    leftPanel.position.set(-9, 3, -3);
+    leftPanel.lookAt(0, 1, 0);
+    envScene.add(leftPanel);
+
+    const envRT = pmremGenerator.fromScene(envScene, 0.04);
+    pmremGenerator.dispose();
+    return envRT.texture;
+  }
+
+  scene.environment = createStudioEnvironment(renderer);
+
+  function createMachinedBumpTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, 256, 256);
+
+    for (let y = 0; y < 256; y += 2) {
+      const v = 116 + Math.floor(Math.random() * 24);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(0, y, 256, 1);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    return tex;
+  }
+
+  const machinedBump = createMachinedBumpTexture();
+
+  const camera = new THREE.PerspectiveCamera(
+    40,
+    viewportWrap.clientWidth / viewportWrap.clientHeight,
+    0.1,
+    100
+  );
+  const DEFAULT_CAM_POS = new THREE.Vector3(4.5, 3.3, 4.5);
+  const DEFAULT_CAM_TARGET = new THREE.Vector3(0, 1.25, 0);
+  camera.position.copy(DEFAULT_CAM_POS);
+
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.copy(DEFAULT_CAM_TARGET);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.minDistance = 1.3;
+  controls.maxDistance = 18;
+
+  const ambientLight = new THREE.AmbientLight(0xd8e2ec, 0.45);
+  scene.add(ambientLight);
+
+  const keyLight = new THREE.DirectionalLight(0xfff8eb, 1.15);
+  keyLight.position.set(6, 11, 7);
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(0x8ab4e8, 0.55);
+  rimLight.position.set(-7, 5, -6);
+  scene.add(rimLight);
+
+  const gridHelper = new THREE.GridHelper(14, 28, 0x4A4A4F, 0x2E2E32);
+  gridHelper.position.y = 0;
+  scene.add(gridHelper);
+
+  const originAxes = new THREE.AxesHelper(1.2);
+  originAxes.position.y = 0.005;
+  scene.add(originAxes);
+
+  const matCastIron = new THREE.MeshStandardMaterial({
+    color: 0x474E57,
+    metalness: 0.72,
+    roughness: 0.44,
+    bumpMap: machinedBump,
+    bumpScale: 0.004
+  });
+
+  const matMachinedSteel = new THREE.MeshStandardMaterial({
+    color: 0xB8C2CC,
+    metalness: 0.88,
+    roughness: 0.22,
+    bumpMap: machinedBump,
+    bumpScale: 0.0025
+  });
+
+  const matDieCastAlu = new THREE.MeshStandardMaterial({
+    color: 0xA4AEB8,
+    metalness: 0.78,
+    roughness: 0.34,
+    bumpMap: machinedBump,
+    bumpScale: 0.0035
+  });
+
+  const matBrass = new THREE.MeshStandardMaterial({
+    color: 0xC99E38,
+    metalness: 0.86,
+    roughness: 0.26,
+    bumpMap: machinedBump,
+    bumpScale: 0.0025
+  });
+
+  const matRubber = new THREE.MeshStandardMaterial({
+    color: 0x202226,
+    metalness: 0.05,
+    roughness: 0.82
+  });
+
+  const matSpringSteel = new THREE.MeshStandardMaterial({
+    color: 0x8999A8,
+    metalness: 0.90,
+    roughness: 0.20
+  });
+
+  const BOLT_DEFAULT_COLOR = 0xD4DCE4;
+  const BOLT_ALERT_COLOR = 0xD83B01;
+  const matBolt = new THREE.MeshStandardMaterial({
+    color: BOLT_DEFAULT_COLOR,
+    emissive: 0x000000,
+    metalness: 0.85,
+    roughness: 0.24
+  });
+
+  function createLatheProfile(points, segments = 48) {
+    const vecs = points.map(([r, y]) => new THREE.Vector2(r, y));
+    return new THREE.LatheGeometry(vecs, segments);
+  }
+
+  function createBeveledBox(w, h, d, bevel = 0.025, segs = 2) {
+    const shape = new THREE.Shape();
+    const hw = w / 2 - bevel;
+    const hd = d / 2 - bevel;
+    shape.moveTo(-hw, -hd);
+    shape.lineTo(hw, -hd);
+    shape.quadraticCurveTo(w / 2, -hd, w / 2, -hd + bevel);
+    shape.lineTo(w / 2, hd - bevel);
+    shape.quadraticCurveTo(w / 2, hd, hw, hd);
+    shape.lineTo(-hw, hd);
+    shape.quadraticCurveTo(-w / 2, hd, -w / 2, hd - bevel);
+    shape.lineTo(-w / 2, -hd + bevel);
+    shape.quadraticCurveTo(-w / 2, -hd, -hw, -hd);
+
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: Math.max(0.01, h - bevel * 2),
+      bevelEnabled: true,
+      bevelSegments: segs,
+      steps: 1,
+      bevelSize: bevel,
+      bevelThickness: bevel
+    });
+    geo.rotateX(-Math.PI / 2);
+    geo.center();
+    return geo;
+  }
+
+  function createHelicalSpringGeometry(radius, wireRadius, height, turns, tubularSegs = 140, radialSegs = 14) {
+    const pts = [];
+    for (let i = 0; i <= tubularSegs; i++) {
+      const u = i / tubularSegs;
+      const angle = u * turns * Math.PI * 2;
+      const y = (u - 0.5) * height;
+      pts.push(new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    return new THREE.TubeGeometry(curve, tubularSegs, wireRadius, radialSegs, false);
+  }
+
+  function createHexNutOrHead(radius, height) {
+    return new THREE.CylinderGeometry(radius, radius, height, 6);
+  }
+
+  const assembly = new THREE.Group();
+  scene.add(assembly);
+
+  const basePlateGeo = createBeveledBox(1.76, 0.16, 1.76, 0.035, 3);
+  const basePlate = new THREE.Mesh(basePlateGeo, matCastIron);
+  basePlate.position.y = 0.08;
+  assembly.add(basePlate);
+
+  const cornerCoords = [
+    [-0.70, -0.70],
+    [0.70, -0.70],
+    [0.70, 0.70],
+    [-0.70, 0.70]
+  ];
+  cornerCoords.forEach(([cx, cz]) => {
+    const boss = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.10, 0.18, 20), matMachinedSteel);
+    boss.position.set(cx, 0.09, cz);
+    assembly.add(boss);
+
+    const holeRing = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.185, 16), matRubber);
+    holeRing.position.set(cx, 0.09, cz);
+    assembly.add(holeRing);
+  });
+
+  const pilotProfile = [
+    [0.0, 0.16],
+    [0.82, 0.16],
+    [0.82, 0.24],
+    [0.74, 0.26],
+    [0.74, 0.44],
+    [0.70, 0.46],
+    [0.74, 0.48],
+    [0.74, 0.72],
+    [0.70, 0.74],
+    [0.74, 0.76],
+    [0.74, 0.90],
+    [0.0, 0.90]
+  ];
+  const pilotBody = new THREE.Mesh(createLatheProfile(pilotProfile, 48), matCastIron);
+  assembly.add(pilotBody);
+
+  const oRing = new THREE.Mesh(new THREE.TorusGeometry(0.735, 0.022, 12, 48), matRubber);
+  oRing.rotation.x = Math.PI / 2;
+  oRing.position.y = 0.46;
+  assembly.add(oRing);
+
+  const lowerFlangeProfile = [
+    [0.0, 0.90],
+    [0.78, 0.90],
+    [0.78, 1.18],
+    [1.24, 1.24],
+    [1.24, 1.36],
+    [1.18, 1.38],
+    [0.0, 1.38]
+  ];
+  const lowerFlange = new THREE.Mesh(createLatheProfile(lowerFlangeProfile, 48), matDieCastAlu);
+  assembly.add(lowerFlange);
+
+  const plateProfile = [
+    [0.16, 1.38],
+    [0.98, 1.38],
+    [1.04, 1.42],
+    [0.94, 1.45],
+    [0.24, 1.45],
+    [0.16, 1.48]
+  ];
+  const supportPlate = new THREE.Mesh(createLatheProfile(plateProfile, 48), matMachinedSteel);
+  assembly.add(supportPlate);
+
+  const membraneDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.20, 1.20, 0.045, 48), matRubber);
+  membraneDisc.position.y = 1.40;
+  assembly.add(membraneDisc);
+
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.92, 24), matMachinedSteel);
+  stem.position.y = 1.84;
+  assembly.add(stem);
+
+  const upperFlangeProfile = [
+    [0.0, 1.43],
+    [1.18, 1.43],
+    [1.24, 1.45],
+    [1.24, 1.57],
+    [0.72, 1.63],
+    [0.64, 2.38],
+    [0.54, 2.44],
+    [0.54, 1.50],
+    [0.0, 1.50]
+  ];
+  const capShellMat = new THREE.MeshStandardMaterial({
+    color: 0x7A8694,
+    metalness: 0.75,
+    roughness: 0.32,
+    transparent: true,
+    opacity: 0.45
+  });
+  const upperHousing = new THREE.Mesh(createLatheProfile(upperFlangeProfile, 48), capShellMat);
+  assembly.add(upperHousing);
+
+  const upperFlangeSolid = new THREE.Mesh(
+    createLatheProfile([
+      [0.62, 1.43],
+      [1.18, 1.43],
+      [1.24, 1.45],
+      [1.24, 1.57],
+      [0.66, 1.62],
+      [0.62, 1.43]
+    ], 48),
+    matDieCastAlu
+  );
+  assembly.add(upperFlangeSolid);
+
+  const springGeo = createHelicalSpringGeometry(0.36, 0.042, 0.78, 7.5, 160, 14);
+  const springMesh = new THREE.Mesh(springGeo, matSpringSteel);
+  springMesh.position.y = 1.98;
+  assembly.add(springMesh);
+
+  const springSeat = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.34, 0.07, 32), matMachinedSteel);
+  springSeat.position.y = 2.40;
+  assembly.add(springSeat);
+
+  const topPlugHex = new THREE.Mesh(createHexNutOrHead(0.34, 0.16), matBrass);
+  topPlugHex.position.y = 2.52;
+  assembly.add(topPlugHex);
+
+  const lockNut = new THREE.Mesh(createHexNutOrHead(0.20, 0.09), matMachinedSteel);
+  lockNut.position.y = 2.66;
+  assembly.add(lockNut);
+
+  const adjScrew = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.46, 24), matMachinedSteel);
+  adjScrew.position.y = 2.82;
+  assembly.add(adjScrew);
+
+  for (let i = 0; i < 8; i++) {
+    const thread = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.011, 8, 24), matMachinedSteel);
+    thread.rotation.x = Math.PI / 2;
+    thread.position.y = 2.68 + i * 0.032;
+    assembly.add(thread);
+  }
+
+  const boltCount = 6;
+  const boltRadius = 1.05;
+  const boltMeshes = [];
+
+  for (let i = 0; i < boltCount; i++) {
+    const angle = (i / boltCount) * Math.PI * 2 + Math.PI / 6;
+    const bx = Math.cos(angle) * boltRadius;
+    const bz = Math.sin(angle) * boltRadius;
+
+    const boltAssembly = new THREE.Group();
+    boltAssembly.position.set(bx, 1.40, bz);
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.44, 18), matBolt);
+    boltAssembly.add(shaft);
+
+    const head = new THREE.Mesh(createHexNutOrHead(0.115, 0.085), matBolt);
+    head.position.y = 0.21;
+    boltAssembly.add(head);
+
+    const topWasher = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.022, 24), matBolt);
+    topWasher.position.y = 0.16;
+    boltAssembly.add(topWasher);
+
+    const bottomWasher = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.022, 24), matBolt);
+    bottomWasher.position.y = -0.17;
+    boltAssembly.add(bottomWasher);
+
+    const bottomNut = new THREE.Mesh(createHexNutOrHead(0.115, 0.08), matBolt);
+    bottomNut.position.y = -0.22;
+    boltAssembly.add(bottomNut);
+
+    boltAssembly.traverse(child => {
+      if (child.isMesh) boltMeshes.push(child);
+    });
+
+    assembly.add(boltAssembly);
+  }
+
+  const throttleGroup = new THREE.Group();
+  throttleGroup.position.set(0.74, 0.76, 0);
+  throttleGroup.rotation.z = -Math.PI / 2;
+
+  const throttleLathe = createLatheProfile([
+    [0.0, 0.0],
+    [0.24, 0.0],
+    [0.24, 0.14],
+    [0.19, 0.16],
+    [0.19, 0.36],
+    [0.0, 0.36]
+  ], 32);
+  throttleGroup.add(new THREE.Mesh(throttleLathe, matBrass));
+
+  const throttleHex = new THREE.Mesh(createHexNutOrHead(0.22, 0.12), matBrass);
+  throttleHex.position.y = 0.20;
+  throttleGroup.add(throttleHex);
+
+  const throttleNeedle = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.04, 0.28, 20), matMachinedSteel);
+  throttleNeedle.position.y = 0.46;
+  throttleGroup.add(throttleNeedle);
+
+  assembly.add(throttleGroup);
+
+  const inletGroup = new THREE.Group();
+  inletGroup.position.set(-0.74, 0.52, 0);
+  inletGroup.rotation.z = Math.PI / 2;
+
+  const inletLathe = createLatheProfile([
+    [0.0, 0.0],
+    [0.23, 0.0],
+    [0.23, 0.12],
+    [0.26, 0.14],
+    [0.26, 0.19],
+    [0.21, 0.21],
+    [0.21, 0.42],
+    [0.0, 0.42]
+  ], 32);
+  inletGroup.add(new THREE.Mesh(inletLathe, matMachinedSteel));
+  assembly.add(inletGroup);
+
+  const fittingCoords = [
+    [-0.74, 0.88, 0.24],
+    [-0.74, 0.88, -0.24],
+    [-0.74, 0.70, 0.30],
+    [-0.74, 0.70, -0.30]
+  ];
+
+  fittingCoords.forEach(([fx, fy, fz]) => {
+    const fGroup = new THREE.Group();
+    fGroup.position.set(fx, fy, fz);
+    fGroup.rotation.z = Math.PI / 2;
+
+    const fHex = new THREE.Mesh(createHexNutOrHead(0.115, 0.11), matBrass);
+    fHex.position.y = 0.08;
+    fGroup.add(fHex);
+
+    const fNozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.24, 18), matBrass);
+    fNozzle.position.y = 0.23;
+    fGroup.add(fNozzle);
+
+    const fTip = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.012, 8, 18), matBrass);
+    fTip.rotation.x = Math.PI / 2;
+    fTip.position.y = 0.32;
+    fGroup.add(fTip);
+
+    assembly.add(fGroup);
+  });
+
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0x15171A, transparent: true, opacity: 0.32 });
+  assembly.traverse(obj => {
+    if (obj.isMesh && obj.geometry.type !== 'TorusGeometry' && obj.geometry.type !== 'TubeGeometry') {
+      const edges = new THREE.EdgesGeometry(obj.geometry, 32);
+      const line = new THREE.LineSegments(edges, edgeMat);
+      obj.add(line);
+    }
+  });
+
+  let camAnim = null;
+  function moveCameraTo(posArr, targetArr) {
+    camAnim = {
+      startPos: camera.position.clone(),
+      endPos: new THREE.Vector3(...posArr),
+      startTarget: controls.target.clone(),
+      endTarget: new THREE.Vector3(...targetArr),
+      progress: 0
+    };
+  }
+
+  let activeOpId = null;
+
+  function setBoltHighlight(isAlert) {
+    if (isAlert) {
+      matBolt.color.setHex(BOLT_ALERT_COLOR);
+      matBolt.emissive.setHex(0x6E1700);
+    } else {
+      matBolt.color.setHex(BOLT_DEFAULT_COLOR);
+      matBolt.emissive.setHex(0x000000);
+    }
+  }
+
+  const opsListEl = document.getElementById('ops-list');
+  const hudOpEl = document.getElementById('hud-op');
+  const inspectorCodeEl = document.getElementById('inspector-code');
+  const inspectorContentEl = document.getElementById('inspector-content');
+
+  function renderOpsList() {
+    opsListEl.innerHTML = '';
+    OPERATIONS.forEach(op => {
+      const row = document.createElement('div');
+      row.className = 'op-item' +
+        (op.bottleneck ? ' bottleneck' : '') +
+        (op.id === activeOpId ? ' active' : '');
+
+      row.innerHTML = `
+        <div class="op-left">
+          <span class="op-code">${op.code}</span>
+          <span class="op-name" title="${op.name}">${op.name}</span>
+        </div>
+        <span class="op-time">${op.fact} с</span>
+      `;
+      row.addEventListener('click', () => selectOperation(op.id));
+      opsListEl.appendChild(row);
+    });
+  }
+
+  function renderInspector(op) {
+    if (!op) {
+      inspectorCodeEl.textContent = 'СВОДКА';
+      inspectorContentEl.innerHTML = `
+        <div class="section-block">
+          <div class="section-title">Статус линии сборки</div>
+          <div class="section-text">
+            Выберите операцию в технологическом маршруте слева для позиционирования камеры и проверки нормативов времени.
+          </div>
+        </div>
+        <table class="spec-table">
+          <tr><td class="key">Изделие</td><td class="val">VENIO-C</td></tr>
+          <tr><td class="key">Операций</td><td class="val">10 (РМ1–РМ10)</td></tr>
+          <tr><td class="key">Такт линии</td><td class="val">120 сек</td></tr>
+          <tr><td class="key">Узкое место</td><td class="val alert-text">РМ8 (171 сек)</td></tr>
+        </table>
+      `;
+      return;
+    }
+
+    inspectorCodeEl.textContent = op.code;
+    const isBottleneck = op.id === 8 || op.fact > op.norm;
+    const diff = op.fact - op.norm;
+    const pct = Math.min(100, Math.round((op.fact / 180) * 100));
+
+    const alertHtml = op.id === 8
+      ? `<div class="alert-banner">ВНИМАНИЕ: УЗКОЕ МЕСТО</div>`
+      : '';
+
+    inspectorContentEl.innerHTML = `
+      ${alertHtml}
+      <table class="spec-table">
+        <tr><td class="key">Операция:</td><td class="val">${op.code}</td></tr>
+        <tr><td class="key">Наименование:</td><td class="val" style="font-family:inherit;font-weight:400;">${op.name}</td></tr>
+        <tr><td class="key">Норматив:</td><td class="val">${op.norm} сек</td></tr>
+        <tr><td class="key">Факт:</td><td class="val ${isBottleneck ? 'alert-text' : 'ok-text'}">${op.fact} сек</td></tr>
+        <tr><td class="key">Отклонение:</td><td class="val ${isBottleneck ? 'alert-text' : 'ok-text'}">${diff > 0 ? '+' + diff : diff} сек</td></tr>
+      </table>
+
+      <div class="section-block">
+        <div class="section-title">Загрузка относительно такта (${op.norm} сек)</div>
+        <div class="takt-bar-wrap">
+          <div class="takt-bar-bg">
+            <div class="takt-bar-fill ${isBottleneck ? 'over' : ''}" style="width:${pct}%"></div>
+          </div>
+          <div class="takt-scale">
+            <span>0 с</span>
+            <span>Такт 120 с</span>
+            <span>180 с</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <div class="section-title">Состав комплектующих и геометрия</div>
+        <div class="section-text">${op.partsDesc}</div>
+      </div>
+    `;
+  }
+
+  function selectOperation(id) {
+    activeOpId = id;
+    const op = OPERATIONS.find(item => item.id === id);
+    if (!op) return;
+
+    hudOpEl.textContent = `${op.code} — ${op.name}`;
+    setBoltHighlight(op.id === 8);
+    moveCameraTo(op.cameraPos, op.cameraTarget);
+
+    renderOpsList();
+    renderInspector(op);
+  }
+
+  let isWireframe = false;
+
+  document.getElementById('btn-orbit').addEventListener('click', function () {
+    controls.enabled = true;
+    this.classList.add('active');
+  });
+
+  document.getElementById('btn-zoom-in').addEventListener('click', () => {
+    const dir = new THREE.Vector3().subVectors(camera.position, controls.target);
+    dir.multiplyScalar(0.8);
+    if (dir.length() >= controls.minDistance) {
+      camera.position.copy(controls.target).add(dir);
+    }
+  });
+
+  document.getElementById('btn-zoom-out').addEventListener('click', () => {
+    const dir = new THREE.Vector3().subVectors(camera.position, controls.target);
+    dir.multiplyScalar(1.25);
+    if (dir.length() <= controls.maxDistance) {
+      camera.position.copy(controls.target).add(dir);
+    }
+  });
+
+  document.getElementById('btn-wireframe').addEventListener('click', function () {
+    isWireframe = !isWireframe;
+    this.classList.toggle('active', isWireframe);
+    assembly.traverse(obj => {
+      if (obj.isMesh && obj.material) {
+        obj.material.wireframe = isWireframe;
+      }
+    });
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    activeOpId = null;
+    setBoltHighlight(false);
+    hudOpEl.textContent = 'Вся сборка (обзор)';
+    moveCameraTo([DEFAULT_CAM_POS.x, DEFAULT_CAM_POS.y, DEFAULT_CAM_POS.z], [0, 1.25, 0]);
+    renderOpsList();
+    renderInspector(null);
+  });
+
+  const gizmoCanvas = document.getElementById('gizmo-canvas');
+  const gCtx = gizmoCanvas.getContext('2d');
+
+  function drawGizmo() {
+    const w = gizmoCanvas.width;
+    const h = gizmoCanvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const len = 32;
+
+    gCtx.clearRect(0, 0, w, h);
+    const invQuat = camera.quaternion.clone().invert();
+    const axes = [
+      { label: 'X', vec: new THREE.Vector3(1, 0, 0).applyQuaternion(invQuat), color: '#E84855' },
+      { label: 'Y', vec: new THREE.Vector3(0, 1, 0).applyQuaternion(invQuat), color: '#4EC9B0' },
+      { label: 'Z', vec: new THREE.Vector3(0, 0, 1).applyQuaternion(invQuat), color: '#3794FF' }
+    ];
+
+    axes.sort((a, b) => a.vec.z - b.vec.z);
+    gCtx.font = 'bold 11px Consolas, monospace';
+    gCtx.textAlign = 'center';
+    gCtx.textBaseline = 'middle';
+
+    axes.forEach(ax => {
+      const ex = cx + ax.vec.x * len;
+      const ey = cy - ax.vec.y * len;
+
+      gCtx.strokeStyle = ax.color;
+      gCtx.lineWidth = 2;
+      gCtx.beginPath();
+      gCtx.moveTo(cx, cy);
+      gCtx.lineTo(ex, ey);
+      gCtx.stroke();
+
+      gCtx.fillStyle = ax.color;
+      const lx = cx + ax.vec.x * (len + 10);
+      const ly = cy - ax.vec.y * (len + 10);
+      gCtx.fillText(ax.label, lx, ly);
+    });
+  }
+
+  window.addEventListener('resize', () => {
+    const w = viewportWrap.clientWidth;
+    const h = viewportWrap.clientHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  });
+
+  function animate() {
+    requestAnimationFrame(animate);
+
+    if (camAnim) {
+      camAnim.progress += 0.06;
+      const t = Math.min(1, camAnim.progress);
+      const ease = 1 - Math.pow(1 - t, 3);
+      camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
+      controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
+      if (t >= 1) camAnim = null;
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+    drawGizmo();
+  }
+
+  renderOpsList();
+  renderInspector(null);
+  animate();
+</script>
+</body>
+</html>
